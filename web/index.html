@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A/B Test Outcome Predictor — Bayesian Inference</title>
+<meta name="description" content="Live Bayesian A/B test calculator. Estimates the probability variant B beats variant A using Beta-Binomial inference and Monte Carlo sampling, entirely in the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="grain"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <span class="eyebrow">BAYESIAN INFERENCE &middot; MONTE CARLO &middot; RUNS IN-BROWSER</span>
+    <h1 class="title">A/B Test Outcome Predictor</h1>
+    <p class="subhead">
+      Enter what you've observed so far. This instrument continuously estimates
+      <strong>P(B beats A)</strong> by modeling each variant's true conversion rate as
+      a Beta distribution and updating it with every visitor — no p-values, no waiting
+      for a fixed sample size.
+    </p>
+  </div>
+</header>
+
+<main class="console">
+
+  <!-- ============ READOUT (hero) ============ -->
+  <section class="panel readout-panel" aria-label="Live probability readout">
+    <div class="readout-grid">
+      <div class="readout-number-block">
+        <span class="readout-label">P( B beats A )</span>
+        <div class="readout-number" id="readoutNumber">50.0<span class="pct">%</span></div>
+        <div class="verdict" id="verdict">
+          <span class="verdict-dot" id="verdictDot"></span>
+          <span id="verdictText">Not enough data yet — keep collecting.</span>
+        </div>
+      </div>
+      <div class="curve-block">
+        <canvas id="curveCanvas" width="640" height="220" role="img" aria-label="Posterior probability distributions for variant A and variant B"></canvas>
+        <div class="curve-legend">
+          <span class="legend-item"><span class="swatch swatch-a"></span>Variant A</span>
+          <span class="legend-item"><span class="swatch swatch-b"></span>Variant B</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CONTROLS ============ -->
+  <section class="panel controls-panel" aria-label="Experiment inputs">
+    <div class="variant-card variant-a">
+      <div class="variant-header">
+        <span class="variant-tag">VARIANT A</span>
+        <span class="variant-role">control</span>
+      </div>
+      <label class="field">
+        <span class="field-label">Visitors</span>
+        <input type="number" id="visitorsA" min="1" value="1000" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span class="field-label">Conversions</span>
+        <input type="number" id="conversionsA" min="0" value="100" inputmode="numeric">
+      </label>
+      <div class="rate-readout"><span id="rateA">10.00%</span> observed rate</div>
+    </div>
+
+    <div class="variant-card variant-b">
+      <div class="variant-header">
+        <span class="variant-tag">VARIANT B</span>
+        <span class="variant-role">treatment</span>
+      </div>
+      <label class="field">
+        <span class="field-label">Visitors</span>
+        <input type="number" id="visitorsB" min="1" value="1000" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span class="field-label">Conversions</span>
+        <input type="number" id="conversionsB" min="0" value="120" inputmode="numeric">
+      </label>
+      <div class="rate-readout"><span id="rateB">12.00%</span> observed rate</div>
+    </div>
+  </section>
+
+  <div class="presets" aria-label="Example scenarios">
+    <span class="presets-label">Try a scenario:</span>
+    <button class="preset-btn" data-a-v="5000" data-a-c="500" data-b-v="5000" data-b-c="750">Strong lift</button>
+    <button class="preset-btn" data-a-v="1000" data-a-c="100" data-b-v="1000" data-b-c="108">Weak / early signal</button>
+    <button class="preset-btn" data-a-v="4000" data-a-c="400" data-b-v="4000" data-b-c="401">No real difference</button>
+    <button class="preset-btn" data-a-v="150" data-a-c="9" data-b-v="150" data-b-c="19">Small sample, big swing</button>
+  </div>
+
+  <!-- ============ CREDIBLE INTERVALS ============ -->
+  <section class="panel gauges-panel" aria-label="95% credible intervals">
+    <h2 class="panel-title">95% credible intervals</h2>
+    <p class="panel-note">The range each variant's <em>true</em> conversion rate plausibly falls in, given the data so far. Narrower = more certain.</p>
+
+    <div class="gauge-row">
+      <div class="gauge-label"><span class="swatch swatch-a"></span>A</div>
+      <div class="gauge-track">
+        <div class="gauge-fill fill-a" id="gaugeFillA"></div>
+        <div class="gauge-point point-a" id="gaugePointA"></div>
+      </div>
+      <div class="gauge-value" id="gaugeValueA">—</div>
+    </div>
+
+    <div class="gauge-row">
+      <div class="gauge-label"><span class="swatch swatch-b"></span>B</div>
+      <div class="gauge-track">
+        <div class="gauge-fill fill-b" id="gaugeFillB"></div>
+        <div class="gauge-point point-b" id="gaugePointB"></div>
+      </div>
+      <div class="gauge-value" id="gaugeValueB">—</div>
+    </div>
+  </section>
+
+  <!-- ============ METHODOLOGY ============ -->
+  <section class="panel method-panel" aria-label="Methodology">
+    <h2 class="panel-title">How this instrument works</h2>
+    <ol class="method-list">
+      <li><span class="step-num">01</span><span class="step-text"><strong>Prior.</strong> Each variant starts as Beta(1, 1) — a flat prior meaning "any conversion rate is equally plausible" before we've seen data.</span></li>
+      <li><span class="step-num">02</span><span class="step-text"><strong>Update.</strong> Each conversion and non-conversion updates the posterior in closed form: Beta(1 + conversions, 1 + non-conversions).</span></li>
+      <li><span class="step-num">03</span><span class="step-text"><strong>Sample.</strong> 20,000 Monte Carlo draws are taken from each variant's posterior, right here in your browser.</span></li>
+      <li><span class="step-num">04</span><span class="step-text"><strong>Compare.</strong> P(B beats A) is the share of draws where B's sampled rate exceeds A's.</span></li>
+      <li><span class="step-num">05</span><span class="step-text"><strong>Decide.</strong> Cross 95% (or drop below 5%) and you have a statistically defensible early call — no fixed sample size required.</span></li>
+    </ol>
+  </section>
+
+  <footer class="footnote">
+    <p>
+      This is the client-side companion to the full
+      <strong>ab-test-outcome-predictor</strong> pipeline — Python simulation of 500
+      experiments, early-stopping evaluation, and a supervised classifier layer live
+      in <code>/src</code>. See the repo README for the full methodology and results.
+    </p>
+  </footer>
+
+</main>
+
+<script src="bayesian.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

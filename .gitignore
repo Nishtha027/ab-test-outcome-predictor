@@ -1,0 +1,17 @@
+# data (don't commit raw Kaggle CSVs — too large / redistributable)
+data/raw/*.csv
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# results (regenerate on demand — comment this out if you want plots in the repo)
+results/*.png
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
