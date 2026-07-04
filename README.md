@@ -29,8 +29,6 @@ A supervised classifier trained on early-checkpoint features reaches **84.8%
 accuracy predicting the final winner using just 10% of the traffic**, rising
 to 92% accuracy at full traffic — see `results/classifier_accuracy_by_checkpoint.csv`.
 
-![Summary plots](results/summary_plots.png)
-
 Applied to the real **[Marketing A/B Testing dataset](https://www.kaggle.com/datasets/faviovaz/marketing-ab-testing)**
 (588K users, ad vs. PSA), replaying the data day-by-day: see
 `results/real_data_daily_bayesian.csv` for the full day-by-day probability
